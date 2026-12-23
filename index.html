@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ClimApp</title>
+<meta name="claude:search" content="Prototipo de app del clima para la isla de San Andrés, Colombia. Muestra el pronóstico, datos de la isla y guía para inundaciones y huracanes.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#087e8b">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+#mapa{height:60vh;border-radius:12px;z-index:0}
+:root{color-scheme:light;--bg:#eef8f7;--ink:#082f49;--card:#fff;--sea:#087e8b;--sun:#ffd166;--line:#b9dedc;box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#06202e;--ink:#e3f6f5;--card:#0c3042;--sea:#4cc9c0;--line:#1d5063}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#06202e;--ink:#e3f6f5;--card:#0c3042;--sea:#4cc9c0;--line:#1d5063}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:30rem;margin:auto;padding:16px 16px 90px}h1{margin:0;font-size:1.4rem}h2{font-size:1.15rem;margin:22px 0 8px}
+.hero{background:linear-gradient(#075985,#087e8b 65%,#2ec4b6);color:#fff;border-radius:28px 28px 8px 8px;padding:22px;margin-top:10px}
+.t{font-size:5.5rem;font-weight:800;line-height:1}
+.box,details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center}.grid .box{margin:0}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+summary{font-weight:800;cursor:pointer}a.tel{display:block;text-align:center;background:var(--sun);color:#082f49;border-radius:12px;padding:12px;text-decoration:none;font-weight:800}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:16px;color:var(--ink);text-decoration:none}nav a.on{color:var(--sea);font-weight:800;box-shadow:inset 0 3px var(--sea)}
+section{display:none}section.on{display:block}
+button{font:inherit;padding:6px 12px;border-radius:20px;border:1px solid var(--sea);background:var(--card);color:var(--ink)}button[aria-pressed=true]{background:var(--sea);color:var(--bg)}.d{display:grid;grid-template-columns:5.5em 1fr 2.5em 2.5em;gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+</style></head><body><main>
+<h1>ClimApp San Andrés</h1>
+<section id="clima">
+<p><button data-p="sai">San Andrés</button> <button data-p="pva">Providencia</button> <button id="comp">Compartir</button></p>
+<div class="hero"><div id="estado">Cargando…</div><div class="t" id="temp">--°</div><div id="sens"></div></div>
+<p id="fuente" class="box"></p>
+<div class="grid"><div class="box">Humedad<br><b id="hum">--</b></div><div class="box">Viento<br><b id="vie">--</b></div><div class="box">Lluvia hoy<br><b id="llu">--</b></div></div>
+<h2>Hora por hora</h2><div class="box" style="overflow-x:auto"><div id="horas">Sin datos por hora</div></div>
+<h2>¿Buen día para ir a los cayos?</h2>
+<div class="box"><b id="cayos">Sin datos en vivo para calcularlo</b><br>Es solo una orientación. Antes de embarcar, confirma que la Capitanía de Puerto permita zarpar.</div>
+<h2>Próximos días</h2><div id="dias"></div>
+</section>
+<section id="isla">
+<h2>Conoce la isla</h2>
+<details open><summary>Reserva de la Biosfera Seaflower</summary>El archipiélago fue declarado reserva de la biosfera por la UNESCO en el año 2000. Protege arrecifes, manglares y bosque seco.</details>
+<details><summary>Idiomas</summary>Se habla creole, español e inglés, herencia de la cultura raizal.</details>
+<details><summary>Dónde queda</summary>En el mar Caribe, a más de 700 km de la Colombia continental.</details>
+<h2>Recomendaciones turísticas</h2>
+<details><summary>Spratt Bight</summary>La playa del centro, con malecón para caminar.</details>
+<details><summary>Rocky Cay y San Luis</summary>Playas más tranquilas en el oriente de la isla.</details>
+<details><summary>La Piscinita y West View</summary>Para nadar y hacer careteo en la costa occidental, con mar calmado.</details>
+<details><summary>La Loma</summary>Cultura raizal y la Primera Iglesia Bautista.</details>
+<div class="box">Con sol fuerte usa protector amigable con el arrecife, toma agua y no pises los corales.</div>
+<h2>Alrededores</h2>
+<details><summary>Johnny Cay</summary>Cayo de playa y palmeras frente al centro. Consulta el estado del mar antes de ir en lancha.</details>
+<details><summary>El Acuario (Rose Cay)</summary>Aguas poco profundas, buenas para ver peces.</details>
+<details><summary>Hoyo Soplador</summary>Con oleaje, el mar expulsa aire y agua por un orificio en la roca.</details>
+</section>
+<section id="map">
+<h2>Mapa de las islas</h2>
+<p><button data-v="12.54,-81.71,12">San Andrés</button> <button data-v="13.36,-81.37,13">Providencia y Santa Catalina</button></p>
+<div id="mapa"></div><p>Ubicaciones aproximadas, no sirven para navegar. El mapa necesita internet.</p>
+</section>
+<section id="ayuda">
+<h2>Llamar en una emergencia</h2>
+<a class="tel" href="tel:123">123 Línea de emergencias</a><p></p>
+<a class="tel" href="tel:132">132 Cruz Roja</a><p></p>
+<a class="tel" href="tel:144">144 Defensa Civil</a>
+<h2>Qué hacer</h2>
+<details open><summary>Si hay inundación</summary>Sube a un lugar alto. No camines ni conduzcas por agua en movimiento. Desconecta la luz solo si puedes hacerlo sin mojarte.</details>
+<details><summary>Si se acerca un huracán</summary>Sigue las indicaciones de las autoridades. Evacúa a un refugio si lo piden. Aléjate de ventanas y de la costa. La calma del ojo no es el final.</details>
+<details><summary>Temporada de huracanes</summary>En el Atlántico va del 1 de junio al 30 de noviembre.</details>
+<h2>Mochila de emergencia</h2>
+<div class="box" id="kit"></div>
+<p>Las alertas oficiales las emiten las autoridades y el IDEAM. Esta app no las reemplaza.</p>
+</section>
+<section id="creador">
+<h2>Panel del creador</h2>
+<div id="login" class="box"><label>Código <input id="cod" type="password"></label> <button id="entrar">Entrar</button></div>
+<div id="panel" hidden><p>Un día por línea: fecha, mínima, máxima, cielo</p>
+<textarea id="txt" rows="7" style="width:100%" placeholder="2026-12-24,26,30,Nublado"></textarea>
+<button id="guardar">Guardar</button> <button id="copiar">Copiar archivo</button><p id="msg"></p></div>
+</section>
+<p><a href="privacidad.html" style="color:var(--sea)">Privacidad</a></p>
+<p><a href="#creador" style="color:var(--sea)">Acceso del creador</a></p>
+</main>
+<nav><a href="#clima">Clima</a><a href="#isla">Isla</a><a href="#map">Mapa</a><a href="#ayuda">Ayuda</a></nav>
+<script>
+const $=id=>document.getElementById(id);
+function ver(){let v=location.hash.slice(1);if(!['clima','isla','map','ayuda','creador'].includes(v))v='clima';
+document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));
+document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+v));scrollTo(0,0)}
+addEventListener('hashchange',ver);ver();
+['Agua potable','Linterna y pilas','Documentos en bolsa plástica','Medicamentos','Cargador o batería','Comida no perecedera'].forEach((n,i)=>{
+const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';l.style.display='block';
+try{c.checked=localStorage.getItem('k'+i)==='1'}catch(e){}
+c.onchange=()=>{try{localStorage.setItem('k'+i,c.checked?'1':'0')}catch(e){}};l.append(c,' '+n);$('kit').append(l)});
+const cielo=c=>c>=95?'Tormenta':c>=80?'Aguaceros':c>=51?'Lluvia':c>=45?'Niebla':c>=2?'Nublado':'Despejado';
+const ico=c=>c>=95?'⛈️':c>=51?'🌧️':c>=45?'🌫️':c>=2?'⛅':'☀️';
+const LUG={sai:[12.58,-81.70],pva:[13.35,-81.37]};let turno=0;
+const ahoraIsla=()=>new Date(Date.now()-5*36e5).toISOString();
+function curva(h){const i=h.time.findIndex(t=>t>=ahoraIsla().slice(0,13));if(i<0){$('horas').textContent='Sin datos por hora';return}
+const t=h.temperature_2m.slice(i,i+24),mx=Math.max(...t),mn=Math.min(...t),W=t.length*56,x=k=>k*56+28,y=v=>34+(mx-v)/((mx-mn)||1)*40;
+let o=`<svg width="${W}" height="160" fill="currentColor" font-size="13" text-anchor="middle"><polyline fill="none" stroke="#f4a259" stroke-width="4" points="${t.map((v,k)=>x(k)+','+y(v)).join(' ')}"/>`;
+t.forEach((v,k)=>{const j=i+k;o+=`<circle cx="${x(k)}" cy="${y(v)}" r="4" fill="#f4a259"/><text x="${x(k)}" y="${y(v)-10}">${Math.round(v)}°</text><text x="${x(k)}" y="100" font-size="20">${ico(h.weather_code[j])}</text><text x="${x(k)}" y="120">💧${h.precipitation_probability[j]??0}%</text><text x="${x(k)}" y="137">${Math.round(h.wind_speed_10m[j])} km/h</text><text x="${x(k)}" y="155">${k?h.time[j].slice(11,16):'Ahora'}</text>`});
+$('horas').innerHTML=o+'</svg>'}
+function pintar(d,viejo){const a=d.current,n=d.daily,hoy=ahoraIsla().slice(0,10),man=new Date(Date.parse(hoy)+864e5).toISOString().slice(0,10);
+$('estado').textContent=ico(a.weather_code)+' '+cielo(a.weather_code);$('temp').textContent=Math.round(a.temperature_2m)+'°';
+$('sens').textContent='Sensación de '+Math.round(a.apparent_temperature)+'°';
+$('hum').textContent=a.relative_humidity_2m+'%';$('vie').textContent=Math.round(a.wind_speed_10m)+' km/h';
+const q=n.time.indexOf(hoy);$('llu').textContent=q<0?'--':Math.round(n.precipitation_sum[q])+' mm';
+const w=a.wind_speed_10m,k=a.weather_code;$('cayos').textContent=viejo?'Sin datos actuales para calcularlo':k>=80||w>=35?'🔴 Mejor aplázalo':k>=51||w>=25?'🟡 Con precaución: pregunta por el estado del mar':'🟢 El cielo y el viento se ven favorables';
+$('dias').innerHTML=n.time.map((f,i)=>f<hoy?'':`<div class="d"><span>${f===hoy?'Hoy':f===man?'Mañana':new Date(f+'T12:00').toLocaleDateString('es-CO',{weekday:'short',day:'numeric'})}</span><span>${ico(n.weather_code[i])} 💧${n.precipitation_probability_max[i]??0}%</span><span>${Math.round(n.temperature_2m_min[i])}°</span><b>${Math.round(n.temperature_2m_max[i])}°</b></div>`).join('');
+curva(d.hourly)}
+function limpiar(){['temp','hum','vie','llu'].forEach(i=>$(i).textContent='--');$('sens').textContent='';$('dias').textContent='';$('horas').textContent='Sin datos por hora';$('cayos').textContent='Sin datos en vivo para calcularlo'}
+async function cargar(p){const yo=++turno,[la,lo]=LUG[p];limpiar();$('estado').textContent='Cargando…';$('fuente').textContent='';
+document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p));
+try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&hourly=temperature_2m,precipitation_probability,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&timezone=America%2FBogota&forecast_days=7`);
+if(!r.ok)throw 0;const d=await r.json();if(yo!==turno)return;pintar(d);$('fuente').textContent='Pronóstico de Open-Meteo.com';
+try{localStorage.setItem('ult_'+p,JSON.stringify({t:Date.now(),d}))}catch(e){}}
+catch(e){if(yo!==turno)return;let u=null;try{u=JSON.parse(localStorage.getItem('ult_'+p))}catch(e){}
+if(u){pintar(u.d,true);$('fuente').textContent='⚠️ Sin señal. Datos guardados el '+new Date(u.t).toLocaleString('es-CO')+', pueden haber cambiado.';return}
+$('estado').textContent='Sin conexión al pronóstico';$('fuente').textContent='No hay datos guardados. Consulta el IDEAM.';
+if(p!=='sai')return;let m=null;try{const r=await fetch('pronostico.json');if(r.ok)m=await r.json()}catch(e){}
+if(!m)try{m=JSON.parse(localStorage.getItem('pron'))}catch(e){}
+if(m&&m.length&&yo===turno){manual(m);$('fuente').textContent='Pronóstico cargado a mano por el creador. Revisa las fechas.'}}}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>cargar(b.dataset.p));
+$('comp').onclick=()=>{const d={title:'ClimApp San Andrés',url:location.origin+location.pathname};if(navigator.share)navigator.share(d).catch(()=>{});else navigator.clipboard.writeText(d.url).then(()=>$('comp').textContent='Enlace copiado').catch(()=>{})};
+cargar('sai');
+function manual(d){$('dias').replaceChildren(...d.map(x=>{const f=document.createElement('div');f.className='row';
+[x.fecha,x.cielo,x.min+'° / '+x.max+'°'].forEach(t=>{const e=document.createElement('span');e.textContent=t;f.append(e)});return f}))}
+const leer=()=>$('txt').value.trim().split('\n').map(l=>{const [fecha,min,max,cielo]=l.split(',').map(v=>v.trim());return{fecha,min,max,cielo}}).filter(x=>x.cielo);
+$('entrar').onclick=()=>{if($('cod').value==='SAI2026'){$('panel').hidden=false;$('login').hidden=true}else $('cod').value=''};
+$('guardar').onclick=()=>{const d=leer();if(!d.length){$('msg').textContent='Revisa el formato.';return}
+try{localStorage.setItem('pron',JSON.stringify(d));$('msg').textContent='Guardado en este dispositivo.'}catch(e){$('msg').textContent='No se pudo guardar.'}};
+$('copiar').onclick=()=>navigator.clipboard.writeText(JSON.stringify(leer())).then(()=>$('msg').textContent='Copiado. Súbelo como pronostico.json.').catch(()=>$('msg').textContent='No se pudo copiar.');
+let mapa;function cargarMapa(){if(location.hash!=='#map'||!window.L)return;
+if(mapa){mapa.invalidateSize();return}
+mapa=L.map('mapa').setView([12.54,-81.71],12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(mapa);
+[['Spratt Bight',12.584,-81.698],['Johnny Cay',12.599,-81.690],['El Acuario',12.553,-81.692],['Rocky Cay',12.516,-81.698],['La Piscinita',12.513,-81.732],['Hoyo Soplador',12.483,-81.732],['La Loma',12.540,-81.716],['Providencia',13.350,-81.374],['Santa Catalina',13.385,-81.373]].forEach(([n,a,b])=>L.circleMarker([a,b],{radius:8,color:'#087e8b',fillOpacity:.8}).addTo(mapa).bindPopup(n))}
+addEventListener('hashchange',cargarMapa);cargarMapa();
+document.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{const [a,b,z]=x.dataset.v.split(',').map(Number);if(mapa)mapa.setView([a,b],z)});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
